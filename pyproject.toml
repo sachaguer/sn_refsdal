@@ -1,0 +1,105 @@
+[project]
+name = "sn_refsdal"
+version = "0.1.0"
+description = "Library to reanalyse the time-delays of SN Refsdal"
+authors = [
+    {name = "Sacha Guerrini", email = "sacha.guerrini@icc.ub.edu"},
+]
+license = {text = "MIT"}
+readme = "README.md"
+
+requires-python = ">=3.12"
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Operating System :: Unix",
+    "Operating System :: MacOS"
+]
+dependencies = [
+    
+]
+
+[project.urls]
+Homepage = "https://github.com/sachaguer/sn_refsdal"
+
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+    "pytest-cov",
+    "ruff"
+]
+docs = [
+    "sphinx>=8.0",
+    "myst-parser>=4.0",
+    "numpydoc>=1.8",
+    "sphinxcontrib-bibtex>=2.6",
+    # 6.0.3 is a broken wheel on PyPI (dist-info only, no python module)
+    "sphinxawesome-theme>=5.3,!=6.0.3"
+]
+develop = ["sn_refsdal[test,docs]"]
+
+[tool.pytest.ini_options]
+testpaths = ["src/sn_refsdal/tests"]
+addopts = [
+    "--verbose",
+    "--cov=sp_validation",
+    "--cov-report=term",
+    "--cov-report=xml",
+    "--junitxml=pytest.xml",
+    # The base ShapePipe image's test extra ships old pytest-pydocstyle /
+    # pytest-pycodestyle, whose pytest_collect_file hooks use the `path` arg the
+    # newer pytest our lock installs has removed — they crash collection.
+    # sp_validation lints with ruff, not these, so don't load them. Harmless if
+    # absent (`-p no:` just skips an unregistered plugin).
+    "-p", "no:pydocstyle",
+    "-p", "no:pycodestyle"
+]
+markers = [
+    "fast: marks tests as fast (deselect with '-m \"not fast\"')",
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')"
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+# Snakemake injects a `snakemake` object into rule scripts at runtime, so ruff
+# can't see where it's defined. Declaring it a builtin silences the false
+# `F821 undefined-name` it raises in `workflow/scripts/*` (~110 hits) while
+# still catching every other undefined name in those scripts.
+builtins = ["snakemake"]
+
+[tool.ruff.lint]
+select = [
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # pyflakes
+    "I",  # isort
+]
+ignore = [
+    "E712",  # comparison to True should be 'if cond is True:' or 'if cond:'
+    "E501",  # line-too-long: the formatter owns line width (ruff's own guidance)
+]
+
+# Region-aware relaxations. src/ stays strict (no ignores). The peripheral
+# trees — workflow scripts, per-paper analysis scripts, top-level scripts, and
+# scratch — legitimately do sys.path manipulation before importing (E402) and
+# pull names in via `from x import *` (F403/F405); enforcing those there would
+# be noise, not signal.
+[tool.ruff.lint.per-file-ignores]
+"workflow/scripts/*" = ["E402"]
+"scripts/*" = ["E402", "F403", "F405"]
+"scratch/*" = ["E402", "F403", "F405"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+include = ["sn_refsdal"]
+
+[tool.ty.rules]
+import-not-found = "ignore"
