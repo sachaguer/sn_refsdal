@@ -4,3 +4,11 @@ node_modules/
 
 # snakemake log files
 .snakemake/
+
+# Ignore python build artifacts
+build/
+
+# Ignore log files and results
+results/
+logs/
+*.log
