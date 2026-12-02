@@ -2,6 +2,16 @@
 Python scrip to download data relative to SN Refsdal reanalysis.
 
 Requirements: numpy, pandas, astropy, matplotlib, astroquery
+
+Help:
+    python download_data.py --help
+
+Execution:
+    python download_data.py \
+        --output_dir <output_dir> \
+        --path_photometry <path_photometry>
+
+Default saves the results in the `data` directory in the subdirectory `lightcurves` and downloads the photometry table from the ApJ website.
 """
 
 # %%
@@ -205,20 +215,15 @@ def main():
         default=PATH_PHOTOMETRY,
         help="URL of the photometry table to download.",
     )
-    parser.add_argument(
-        "--download_photometry",
-        action="store_true",
-        help="Download the photometry table.",
-    )
+
     args = parser.parse_args()
     print("Downloading SN Refsdal data...")
 
-    if args.download_photometry:
-        print("Downloading photometry table...")
-        download_photometry_table(
-            path=args.path_photometry,
-            output_dir=os.path.join(args.output_dir, "lightcurves"),
-        )
+    print("Downloading photometry table...")
+    download_photometry_table(
+        path=args.path_photometry,
+        output_dir=os.path.join(args.output_dir, "lightcurves"),
+    )
 
 
 # %%

@@ -1,0 +1,1 @@
+# Write the default slurm profile for the workflow. This file is used to set default values for the workflow. The values in this file can be overridden by the user in their own profile file.
