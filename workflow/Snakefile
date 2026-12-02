@@ -1,0 +1,39 @@
+import os
+
+configfile: "configs/config_smk.yml"
+
+RESULTS_DIR = config["results_dir"]
+DATA_DIR = config["data_dir"]
+
+os.makedirs(RESULTS_DIR, exist_ok=True)
+os.makedirs(DATA_DIR, exist_ok=True)
+
+rule all:
+    input:
+        expand("{{RESULTS_DIR}}/model/fit_results_{filter}.pkl", filter=config["filters"])
+
+rule download_light_curve:
+    output:
+        DATA_DIR + "/lightcurves/photometry_table.parquet"
+    log:
+        "logs/download_light_curve.log"
+    shell:
+        "python scripts/download_light_curve.py --output {DATA_DIR} > {log} 2>&1"
+
+rule fit_model:
+    input:
+        DATA_DIR + "/lightcurves/photometry_table.parquet"
+    output:
+        fit_result=RESULTS_DIR + "/model/fit_results_{filter}.pkl",
+        timedelays=RESULTS_DIR + "/model/timedelays_{filter}.txt",
+        magnifications=RESULTS_DIR + "/model/magnifications_{filter}.txt",
+    log:
+        "logs/fit_model_{filter}.log"
+    params:
+        nit=config.get("fit_model_nit", 5),
+        knotstep_rough=config.get("fit_model_knotstep_rough", 300),
+        knotstep_fine=config.get("fit_model_knotstep_fine", 300),
+        microlensing=config.get("fit_model_microlensing", "none"),
+        hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
+    script:
+        "scripts/fit_model.py"

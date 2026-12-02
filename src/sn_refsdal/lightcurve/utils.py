@@ -4,7 +4,7 @@ Author: Sacha Guerrini
 """
 
 import numpy as np
-from PyCS3.pycs3.gen import lc_func
+from pycs3.gen import lc_func
 
 
 def flux_to_mag(f, ferr, zp=0.0):
@@ -25,7 +25,7 @@ def flux_to_mag(f, ferr, zp=0.0):
     return mag, magerr
 
 
-def get_time_delays(lcs: list[lc_func.LC], ref_lc: lc_func.LC):
+def get_time_delays(lcs: list[lc_func.LightCurve], ref_lc: lc_func.LightCurve):
     """
     Compute the time delays between a reference light curve and a list of other light curves.
 
@@ -46,7 +46,7 @@ def get_time_delays(lcs: list[lc_func.LC], ref_lc: lc_func.LC):
 
 
 def constant_ml_value(
-    lc: lc_func.LC,
+    lc: lc_func.LightCurve,
 ):
     """
     Compute the constant microlensing value for a given light curve.
@@ -75,7 +75,9 @@ def constant_ml_value(
     return float(lc.ml.mllist[0].params[0])
 
 
-def get_relative_magnifications(lcs: list[lc_func.LC], ref_lc: lc_func.LC):
+def get_relative_magnifications(
+    lcs: list[lc_func.LightCurve], ref_lc: lc_func.LightCurve
+):
     """
     Compute the relative magnifications between a reference light curve and a list of other light curves.
 

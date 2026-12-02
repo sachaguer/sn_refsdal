@@ -4,10 +4,10 @@ Python scrip to download data relative to SN Refsdal reanalysis.
 Requirements: numpy, pandas, astropy, matplotlib, astroquery
 
 Help:
-    python download_data.py --help
+    python download_light_curve.py --help
 
 Execution:
-    python download_data.py \
+    python download_light_curve.py \
         --output_dir <output_dir> \
         --path_photometry <path_photometry>
 

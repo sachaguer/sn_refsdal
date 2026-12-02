@@ -28,10 +28,10 @@ def load_lc_to_pycs(
     object: str,
     filter: str,
     table: pd.DataFrame,
-    properties: dict = None,
+    properties: Optional[dict] = None,
     verbose: bool = False,
     table_columns: dict = TABLE_COLUMNS,
-    start_date: float = None,
+    start_date: Optional[float] = None,
 ):
     """
     Load light curve data into PyCS3 light curve objects.
@@ -76,9 +76,8 @@ def load_lc_to_pycs(
         & (table[column_filter] == filter)  # Select the filter
         & (cut_date)  # Select the date range
         & (np.isfinite(table[column_flux]))  # Select finite flux values
-        & (np.isfinite(table[column_flux_error]))(  # Select finite flux error values
-            table[column_flux] > 0
-        )  # Select positive flux values
+        & (np.isfinite(table[column_flux_error]))  # Select finite flux error values
+        & (table[column_flux] > 0)  # Select positive flux values
     )
 
     mjd = table.loc[selection, column_mjd].values
@@ -105,7 +104,7 @@ def load_lcs_to_pycs(
     objects: list[str],
     filter: str,
     table: pd.DataFrame,
-    properties: dict = None,
+    properties: Optional[dict] = None,
     verbose: bool = False,
     table_columns: dict = TABLE_COLUMNS,
     start_date: Optional[list[float]] = None,

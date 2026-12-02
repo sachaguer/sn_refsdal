@@ -1,1 +1,17 @@
-# TODO: write the config file for smk
+# Config for the plots
+plot_style: "matplotlib_config/paper.mplstyle"
+sns_color_palette: "Dark2"
+
+# Config for output directories
+data_dir: "data"
+results_dir: "results"
+
+# Config for the light curve data
+start_date_cross: 56_650
+start_date_sx: 57_300
+
+SX_initial_timeshift: -400
+
+filters:
+  - "F160W"
+  - "F125W"
