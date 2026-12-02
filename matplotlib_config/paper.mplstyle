@@ -1,0 +1,13 @@
+figure.titlesize : 18
+figure.titleweight : bold
+figure.autolayout : True
+axes.titlesize : 18
+legend.fontsize : 18
+lines.linewidth : 1.5
+lines.markersize : 4
+axes.labelsize : 18
+xtick.labelsize : 16
+ytick.labelsize : 16
+text.usetex : True
+font.family : serif
+font.size : 16
