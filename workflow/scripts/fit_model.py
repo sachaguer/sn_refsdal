@@ -1,5 +1,6 @@
 """
 This script is used to fit a model to the light curve of SN Refsdal given some input parameters.
+Author: Sacha Guerrini
 """
 
 # %%
@@ -51,7 +52,12 @@ if ipython is not None:
         "fit_model", workdir="../", wildcards={"filter": "F125W"}
     )  # Add the name of the considered rule
 else:
-    from snakemake.script import snakemake  # type: ignore
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from snakemake.script import Snakemake
+
+        snakemake: Snakemake
 
 params = snakemake.params
 config = snakemake.config
@@ -87,7 +93,7 @@ start_dates = [start_date_cross] * (len(objects) - 1) + [start_date_sx]
 
 lcs = load_lcs_to_pycs(
     objects,
-    filter=snakemake.wildcards.filter,
+    filter=snakemake.wildcards.filter,  # type: ignore
     table=table,
     verbose=True,
     start_date=start_dates,
@@ -103,11 +109,11 @@ lc_sx.shifttime(timeshift)
 # Fit the lightcurve
 spline = fit_spline(
     lcs,
-    nit=params.nit,
-    knotstep_rough=params.knotstep_rough,
-    knotstep_fine=params.knotstep_fine,
-    microlensing=params.microlensing,
-    hyperparameters_ml=params.hyperparameters_ml,
+    nit=params.nit,  # type: ignore
+    knotstep_rough=params.knotstep_rough,  # type: ignore
+    knotstep_fine=params.knotstep_fine,  # type: ignore
+    microlensing=params.microlensing,  # type: ignore
+    hyperparameters_ml=params.hyperparameters_ml,  # type: ignore
     verbose=True,
 )
 

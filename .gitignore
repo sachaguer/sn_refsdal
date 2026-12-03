@@ -7,8 +7,12 @@ node_modules/
 
 # Ignore python build artifacts
 build/
+*.egg-info
 
 # Ignore log files and results
 results/
 logs/
 *.log
+
+# codecarbon output file
+emissions.csv

@@ -3,15 +3,25 @@ Functions to perform the fitting of loaded light curve data using PyCS3.
 Author: Sacha Guerrini
 """
 
+import os
+import shutil
 import warnings
 from typing import Optional
 
 import pycs3.gen.lc_func as lc_func
 import pycs3.gen.polyml as polyml
+import pycs3.gen.spl as spl
 import pycs3.gen.splml as splml
+import pycs3.pipe.optimiser as optimiser
+import pycs3.sim.draw as sim_draw
+import pycs3.sim.run as sim_run
+import pycs3.sim.twk as twk
 import pycs3.spl.topopt as spl_opt
 
 
+# ==========================
+# Functions related to the fitting of light curves using PyCS3 routines
+# ==========================
 def fit_spline(
     lcs: list[lc_func.LightCurve],
     nit: int,
@@ -138,3 +148,244 @@ def fit_spline(
             f"Goodness of fit (chi2/dof): {spline.lastr2nostab:.2f}\n"
         )
     return spline
+
+
+# ==========================
+# Functions related to the uncertainty estimation of the fitted spline using PyCS3 routines
+# ==========================
+def estimate_internal_uncertainty(
+    lcs: list[lc_func.LightCurve],
+    n_copies: int,
+    n_pkl_files: int,
+    output_path: str,
+    kwargs_optim: Optional[dict] = None,
+    tsrand: int = 10,
+):
+    """
+    Estimate the internal uncertainty of the fitted spline by creating multiple copies of the light curves. The internal uncertainty is estimated by fitting splines varying the initial conditions of the optimizer. The function heavily relies on the PyCS3 routines.
+
+    Parameters
+    ----------
+    lcs : list of lc_func.LightCurve
+        List of light curve objects to fit.
+    n_copies : int
+        Number of copies to create for each light curve.
+    n_pkl_files : int
+        Number of pickle files to save the results.
+    output_path : str, optional
+        Path to save the output pickle files. If None, no files will be saved.
+    kwargs_optim : dict, optional
+        Additional keyword arguments to pass to the optimizer. Default runs the fit without microlensing.
+    tsrand : int, optional
+        Range of time shifts to apply to the light curves for generating copies. Default is 10 (Shift between -10 and 10).
+
+    Returns
+    -------
+    success_dic : dict
+        Dictionary containing the success status of each fit for the generated copies.
+    """
+    # Clean the target directory if it exists
+    if os.path.exists(output_path + "_internal"):
+        shutil.rmtree(output_path + "_internal")
+
+    # Generate copies of the light curves
+    sim_draw.multidraw(
+        lcs,
+        onlycopy=True,
+        n=n_copies,
+        npkl=n_pkl_files,
+        simset="internal",
+        destpath=output_path,
+    )
+
+    # Clean the target directory for the optimisation
+    if os.path.exists(output_path + "_internal_opt_spl"):
+        shutil.rmtree(output_path + "_internal_opt_spl")
+
+    # Run the fitting on the generated copies
+    success_dic = sim_run.multirun(
+        "internal",
+        lcs,
+        fit_spline,
+        kwargs_optim,
+        optset="spl",
+        tsrand=tsrand,
+        keepopt=True,
+        destpath=output_path,
+    )
+
+    return success_dic
+
+
+def estimate_external_uncertainty(
+    lcs: list[lc_func.LightCurve],
+    spline: spl.Spline,
+    n_copies: int,
+    n_pkl_files: int,
+    output_path: str,
+    tweakml_path: str,
+    kwargs_optim: Optional[dict] = None,
+    tsrand: int = 10,
+):
+    """
+    Estimate the external uncertainty of the fitted spline by creating multiple copies of the light curves and tweaking their microlensing to reproduce the power spectrum of the residuals. The external uncertainty is estimated by fitting splines varying the microlensing of the light curves.
+
+    Parameters
+    ----------
+    lcs : list of lc_func.LightCurve
+        List of light curve objects to fit.
+    spline : spl.Spline
+        The fitted spline object.
+    n_copies : int
+        Number of copies to create for each light curve.
+    n_pkl_files : int
+        Number of pickle files to save the results.
+    output_path : str
+        Path to save the output pickle files. If None, no files will be saved.
+    tweakml_path : str
+        Path to save the microlensing tweaking results.
+    kwargs_optim : dict, optional
+        Additional keyword arguments to pass to the optimizer. Default runs the fit without microlensing.
+    tsrand : int, optional
+        Range of time shifts to apply to the light curves for generating copies. Default is 10 (Shift between -10 and 10).
+    """
+    pass
+
+
+# ===========================
+# Utility functions for aspects related to the fitting or uncertainty estimation of light curves using PyCS3 routines
+# ===========================
+DEFAULT_DICT = {"max_core": 8, "n_curve_stat": 16, "max_iter": 15}
+
+
+def characterise_noise(
+    lcs: list[lc_func.LightCurve],
+    spline: spl.Spline,
+    fit_vector: list,
+    knotstep: int,
+    mltype: str,
+    optim_directory: str,
+    tolerance: float = 0.75,
+    config: dict = DEFAULT_DICT,
+    hyperparameters_ml: Optional[dict] = None,
+):
+    """
+    Optimises amplitude and redness parameters to reproduce the power spectrum of the residuals between the light curves and the fitted spline.
+
+    Parameters
+    ----------
+    lcs : list of lc_func.LightCurve
+        List of light curve objects to fit.
+    spline : spl.Spline
+        The fitted spline object.
+    fit_vector : list
+        List of fit parameters.
+    knotstep : int
+        Knot step size for the spline.
+    mltype : str
+        Type of microlensing applied. Options are "none", "poly", or "spline".
+    optim_directory : str
+        Directory to save the optimisation results.
+    stream : str
+        Stream name for the optimisation.
+    tolerance : float, optional
+        Tolerance for the optimisation. Default is 0.75.
+    config : dict, optional
+        Additional configuration parameters for the optimisation. A default configuration is used if not provided.
+
+    Returns
+    -------
+    list[function]
+        List of functions to tweak the microlensing of the light curves based on the optimisation results.
+    """
+    # Computes the residuals as an attribute of the light curves
+    sim_draw.saveresiduals(lcs, spline)
+
+    # Define the function attach_ml necessary to the optimiser
+    def attach_ml(lcs, mltype):
+        if mltype == "none":  # I do nothing if there is no microlensing to attach.
+            return
+
+        # spline microlensing
+        elif mltype == "spline":
+            if hyperparameters_ml is None:
+                raise ValueError(
+                    "For 'spline' microlensing, hyperparameters_ml must be provided"
+                )
+
+            mlknotstep = hyperparameters_ml.get("knotstep_ml", 30.0)
+            for lcml in lcs:
+                mlbokeps_ad = mlknotstep / 3.0  # maybe change this
+                splml.addtolc(lcml, knotstep=mlknotstep, bokeps=mlbokeps_ad)
+
+        # polynomial microlensing
+        elif mltype == "poly":
+            if hyperparameters_ml is None:
+                raise ValueError(
+                    "For 'poly' microlensing, hyperparameters_ml must be provided"
+                )
+
+            nparams = hyperparameters_ml.get("nparams", 1)
+            autoseasonsgap = hyperparameters_ml.get("autoseasongap", 60.0)
+            for ind, lcml in enumerate(lcs):
+                polyml.addtolc(lcml, nparams=nparams, autoseasonsgap=autoseasonsgap)
+
+        else:
+            raise ValueError("mltype must be one of 'none', 'poly', or 'spline'")
+
+    # Define the optimiser (dichotomy)
+    dic_opt = optimiser.DicOptimiser(
+        lcs,
+        fit_vector,
+        spline,
+        attach_ml,
+        mltype,
+        knotstep=knotstep,
+        savedirectory=optim_directory,
+        recompute_spline=True,
+        max_core=config["max_core"],
+        n_curve_stat=config["n_curve_stat"],
+        shotnoise=False,
+        tweakml_type="PS_from_residuals",
+        tweakml_name="PS",
+        display=False,
+        verbose=False,
+        correction_PS_residuals=True,
+        max_iter=config["max_iter"],
+        tolerance=tolerance,
+        theta_init=None,
+    )
+
+    _ = dic_opt.optimise()
+    dic_opt.analyse_plot_results()
+    _, B_best = dic_opt.get_best_param()
+    A = dic_opt.A_correction
+    dic_opt.reset_report()
+    dic_opt.report()
+
+    if dic_opt.success:
+        print(
+            f"Optimisation successully completed (tolerance = {tolerance} sigma). Best parameters: A = {A}, B = {B_best}"
+        )
+    else:
+        print(
+            f"Optimisation failed (tolerance = {tolerance} sigma). Best parameters: A = {A}, B = {B_best}. Best parameters were kept but be careful."
+        )
+
+    # Declare the functions obtained from the optimisation
+    tweak_ml_list = []
+    for k in range(len(lcs)):
+        tweak_ml_list.append(
+            lambda lcs, spline: twk.tweakml_PS(
+                lcs,
+                spline,
+                B_best[k][0],
+                f_min=1 / 300.0,
+                psplot=False,
+                verbose=False,
+                interpolation="linear",
+                A_correction=A[k],
+            )
+        )
+
+    return tweak_ml_list

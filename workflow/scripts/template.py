@@ -44,7 +44,12 @@ if ipython is not None:
         ..., workdir="../"
     )  # Add the name of the considered rule
 else:
-    from snakemake.script import snakemake
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from snakemake.script import Snakemake
+
+        snakemake: Snakemake
 
 params = snakemake.params
 config = snakemake.config

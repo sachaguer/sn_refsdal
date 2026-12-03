@@ -2,15 +2,15 @@ import os
 
 configfile: "configs/config_smk.yml"
 
+# Prepare the configuration variables
 RESULTS_DIR = config["results_dir"]
 DATA_DIR = config["data_dir"]
 
-os.makedirs(RESULTS_DIR, exist_ok=True)
-os.makedirs(DATA_DIR, exist_ok=True)
+FILTERS = config["filters"]
 
 rule all:
     input:
-        expand("{{RESULTS_DIR}}/model/fit_results_{filter}.pkl", filter=config["filters"])
+        expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS)
 
 rule download_light_curve:
     output:
@@ -37,3 +37,14 @@ rule fit_model:
         hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
     script:
         "scripts/fit_model.py"
+
+rule plot_best_fit:
+    input:
+        fit_results=expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS),
+    output:
+        best_fit=RESULTS_DIR + "/plots/best_fit_lightcurve.pdf",
+        residuals=RESULTS_DIR + "/plots/best_fit_residuals.pdf",
+    log:
+        "logs/plot_best_fit.log"
+    script:
+        "scripts/plot_best_fit.py"

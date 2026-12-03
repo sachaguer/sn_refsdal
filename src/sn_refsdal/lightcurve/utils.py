@@ -25,6 +25,24 @@ def flux_to_mag(f, ferr, zp=0.0):
     return mag, magerr
 
 
+def mag_to_flux(mag, magerr, zp=0.0):
+    """
+    Convert magnitude to flux and magnitude error to flux error.
+
+    Parameters
+    ----------
+    mag : float or array-like
+        Magnitude value(s).
+    magerr : float or array-like
+        Magnitude error value(s).
+    zp : float, optional
+        Zero point for the flux conversion. Default is 0.0.
+    """
+    f = 10 ** ((zp - mag) / 2.5)
+    ferr = f * (np.log(10) / 2.5) * magerr
+    return f, ferr
+
+
 def get_time_delays(lcs: list[lc_func.LightCurve], ref_lc: lc_func.LightCurve):
     """
     Compute the time delays between a reference light curve and a list of other light curves.
