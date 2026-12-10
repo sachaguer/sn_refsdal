@@ -34,7 +34,7 @@ rule fit_model:
     log:
         "logs/fit_model_{filter}.log"
     params:
-        nit=config.get("fit_model_nit", 5),
+        nit=config.get("optim_num_iterations", 5),
         knotstep_rough=config.get("fit_model_knotstep_rough", 300),
         knotstep_fine=config.get("fit_model_knotstep_fine", 300),
         microlensing=config.get("fit_model_microlensing", "none"),
@@ -51,12 +51,13 @@ rule estimate_uncertainties:
     log:
         "logs/estimate_uncertainties_{filter}.log"
     params:
-        nit=config.get("estimate_uncertainties_nit", 5),
+        nit=config.get("optim_num_iterations", 5),
         knotstep=config.get("fit_model_knotstep_fine", 300),
         microlensing=config.get("fit_model_microlensing", "none"),
         hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
         n_copies=config.get("estimate_uncertainties_n_copies", 10),
-        n_pkl_files=config.get("estimate_uncertainties_n_pkl_files", 10)
+        n_pkl_files=config.get("estimate_uncertainties_n_pkl_files", 10),
+        tolerance=config.get("characterise_noise_tolerance", 0.5),
     script:
         "scripts/estimate_uncertainties.py"
 

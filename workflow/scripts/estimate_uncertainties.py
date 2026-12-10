@@ -97,6 +97,7 @@ kwargs_optim = {
     "knotstep": params.knotstep,  # type: ignore
     "microlensing": params.microlensing,  # type: ignore
     "hyperparameters_ml": params.hyperparameters_ml,  # type: ignore
+    "tolerance": params.tolerance,  # type: ignore
 }
 
 success_dict = estimate_internal_uncertainty(
@@ -140,7 +141,7 @@ success_dict = estimate_external_uncertainty(
     mock_id=snakemake.wildcards.filter,  # type: ignore
     optim_directory=output_path + f"/optim_{snakemake.wildcards.filter}/",  # type: ignore
     model_directory="model",
-    kwargs_optim={"knotstep": 300, "tolerance": 0.5},
+    kwargs_optim=kwargs_optim,
     tsrand=10,
 )
 
