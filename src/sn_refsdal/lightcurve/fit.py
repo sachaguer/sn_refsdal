@@ -286,19 +286,19 @@ def estimate_external_uncertainty(
         )
 
     polyml = False
-    for l in lcs:
-        if l.ml == None:
+    for lc in lcs:
+        if lc.ml is None:
             # Add a flat microlensing to the light curve if it doesn't have one
-            splml.addtolc(l, n=2)
+            splml.addtolc(lc, n=2)
 
-        elif l.ml.mltype == "poly":
+        elif lc.ml.mltype == "poly":
             polyml = True
             # Preserve the constant term of the constant term in the magnitude shift.
-            constant_ml = constant_ml_value(l)
-            l.shiftmag(constant_ml)
+            constant_ml = constant_ml_value(lc)
+            lc.shiftmag(constant_ml)
 
             # polynomial microlensing cannot be tweaked so will be replaced by a spline microlensing
-            l.rmml()
+            lc.rmml()
 
     if polyml:
         warnings.warn(
@@ -315,8 +315,8 @@ def estimate_external_uncertainty(
             stabext=100,
         )
 
-        for l in lcs:
-            splml.addtolc(l, n=2)
+        for lc in lcs:
+            splml.addtolc(lc, n=2)
 
         os.makedirs(output_path + f"/sims_external_{mock_id}", exist_ok=True)
         util.writepickle(
