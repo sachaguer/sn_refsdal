@@ -166,5 +166,5 @@ RUN pip install --no-cache-dir \
 # For workflow management
 RUN pip install --no-cache-dir \
     snakemake \
-    snakemake-executor-plugin-slurm
-
+    snakemake-executor-plugin-slurm \
+    "snakemake_helpers @ git+https://github.com/sachaguer/snakemake_helpers.git@main"
