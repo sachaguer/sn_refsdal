@@ -41,7 +41,7 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        ..., workdir="../"
+        ..., workdir="../", wildcards={}
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING

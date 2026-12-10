@@ -12,6 +12,16 @@ start_date_sx: 57_300
 
 SX_initial_timeshift: -400
 
+objects:
+  - "S1"
+  - "S2"
+  - "S3"
+  - "S4"
+  - "SX"
+
 filters:
   - "F160W"
   - "F125W"
+
+estimate_uncertainties_n_copies: 10
+estimate_uncertainties_n_pkl_files: 50

@@ -10,7 +10,11 @@ FILTERS = config["filters"]
 
 rule all:
     input:
-        expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS)
+        #expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS),
+        f"{RESULTS_DIR}/plots/best_fit_lightcurve.pdf",
+        f"{RESULTS_DIR}/plots/best_fit_residuals.pdf",
+        expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
+        expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS)
 
 rule download_light_curve:
     output:
@@ -38,6 +42,35 @@ rule fit_model:
     script:
         "scripts/fit_model.py"
 
+rule estimate_uncertainties:
+    input:
+        fit_result=RESULTS_DIR + "/model/fit_results_{filter}.pkl",
+    output:
+        workdone_internal=RESULTS_DIR + "/sims_internal_{filter}/workdone_internal_{filter}.txt",
+        workdone_external=RESULTS_DIR + "/sims_external_{filter}/workdone_external_{filter}.txt",
+    log:
+        "logs/estimate_uncertainties_{filter}.log"
+    params:
+        nit=config.get("estimate_uncertainties_nit", 5),
+        knotstep=config.get("fit_model_knotstep_fine", 300),
+        microlensing=config.get("fit_model_microlensing", "none"),
+        hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
+        n_copies=config.get("estimate_uncertainties_n_copies", 10),
+        n_pkl_files=config.get("estimate_uncertainties_n_pkl_files", 10)
+    script:
+        "scripts/estimate_uncertainties.py"
+
+rule combine_results:
+    input:
+        workdone_internal=expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
+        workdone_external=expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS),
+    output:
+        RESULTS_DIR + "/plots/time_delay_whisker_plot.pdf",
+    log:
+        "logs/combine_results.log"
+    script:
+        "scripts/combine_results.py"
+
 rule plot_best_fit:
     input:
         fit_results=expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS),
@@ -48,3 +81,19 @@ rule plot_best_fit:
         "logs/plot_best_fit.log"
     script:
         "scripts/plot_best_fit.py"
+
+rule plot_mock_results:
+    input:
+        workdone_internal=expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
+        workdone_external=expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS),
+    output:
+        RESULTS_DIR + "/plots/mock_internal_results_histograms.pdf",
+        RESULTS_DIR + "/plots/mock_external_results_histograms.pdf",
+        RESULTS_DIR + "/plots/mock_external_results_measvstrue.pdf",
+    log:
+        "logs/plot_mock_results.log"
+    params:
+        time_delay_range=config.get("plot_mock_results_time_delay_range", 20.0),
+        nbins=config.get("plot_mock_results_nbins", 100)
+    script:
+        "scripts/plot_mock_results.py"

@@ -3,6 +3,8 @@ Utility functions for light curve data processing.
 Author: Sacha Guerrini
 """
 
+import warnings
+
 import numpy as np
 from pycs3.gen import lc_func
 
@@ -84,8 +86,8 @@ def constant_ml_value(
         return 0.0
 
     if len(lc.ml.mllist) != 1 or len(lc.ml.mllist[0].params) != 1:
-        raise ValueError(
-            "Microlensing is not constant for this light curve (Object: {}).".format(
+        warnings.warn(
+            "Microlensing is not constant for this light curve (Object: {}). Be careful".format(
                 lc.object
             )
         )

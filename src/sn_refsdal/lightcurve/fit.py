@@ -12,11 +12,16 @@ import pycs3.gen.lc_func as lc_func
 import pycs3.gen.polyml as polyml
 import pycs3.gen.spl as spl
 import pycs3.gen.splml as splml
+import pycs3.gen.util as util
 import pycs3.pipe.optimiser as optimiser
 import pycs3.sim.draw as sim_draw
 import pycs3.sim.run as sim_run
 import pycs3.sim.twk as twk
 import pycs3.spl.topopt as spl_opt
+
+from sn_refsdal.lightcurve.utils import constant_ml_value
+
+DEFAULT_CONFIG_OPT = {"max_core": 8, "n_curve_stat": 16, "max_iter": 30}
 
 
 # ==========================
@@ -158,7 +163,8 @@ def estimate_internal_uncertainty(
     n_copies: int,
     n_pkl_files: int,
     output_path: str,
-    kwargs_optim: Optional[dict] = None,
+    mock_id: str,
+    kwargs_optim: dict = {},
     tsrand: int = 10,
 ):
     """
@@ -185,8 +191,8 @@ def estimate_internal_uncertainty(
         Dictionary containing the success status of each fit for the generated copies.
     """
     # Clean the target directory if it exists
-    if os.path.exists(output_path + "_internal"):
-        shutil.rmtree(output_path + "_internal")
+    if os.path.exists(output_path + f"/sims_internal_{mock_id}"):
+        shutil.rmtree(output_path + f"/sims_internal_{mock_id}")
 
     # Generate copies of the light curves
     sim_draw.multidraw(
@@ -194,27 +200,36 @@ def estimate_internal_uncertainty(
         onlycopy=True,
         n=n_copies,
         npkl=n_pkl_files,
-        simset="internal",
+        simset=f"internal_{mock_id}",
         destpath=output_path,
     )
 
     # Clean the target directory for the optimisation
-    if os.path.exists(output_path + "_internal_opt_spl"):
-        shutil.rmtree(output_path + "_internal_opt_spl")
+    if os.path.exists(output_path + f"/sims_internal_{mock_id}_opt_spl"):
+        shutil.rmtree(output_path + f"/sims_internal_{mock_id}_opt_spl")
+
+    kwargs_fit_spline = {
+        "nit": kwargs_optim.get("nit", 5),
+        "knotstep_rough": kwargs_optim.get("knotstep", None),
+        "knotstep_fine": kwargs_optim.get("knotstep", None),
+        "microlensing": kwargs_optim.get("microlensing", False),
+        "hyperparameters_ml": kwargs_optim.get("hyperparameters_ml", {}),
+        "verbose": kwargs_optim.get("verbose", False),
+    }
 
     # Run the fitting on the generated copies
-    success_dic = sim_run.multirun(
-        "internal",
+    success_dict = sim_run.multirun(
+        f"internal_{mock_id}",
         lcs,
         fit_spline,
-        kwargs_optim,
+        kwargs_fit_spline,
         optset="spl",
         tsrand=tsrand,
         keepopt=True,
         destpath=output_path,
     )
 
-    return success_dic
+    return success_dict
 
 
 def estimate_external_uncertainty(
@@ -223,8 +238,10 @@ def estimate_external_uncertainty(
     n_copies: int,
     n_pkl_files: int,
     output_path: str,
-    tweakml_path: str,
-    kwargs_optim: Optional[dict] = None,
+    mock_id: str,
+    optim_directory: str,
+    model_directory: str,
+    kwargs_optim: dict = {},
     tsrand: int = 10,
 ):
     """
@@ -249,15 +266,123 @@ def estimate_external_uncertainty(
     tsrand : int, optional
         Range of time shifts to apply to the light curves for generating copies. Default is 10 (Shift between -10 and 10).
     """
-    pass
+    # Characterise the noise in the residuals of the light curve.
+    fit_vector = optimiser.get_fit_vector(
+        lcs, spline
+    )  # Estimate the input noise properties (target).
+
+    knotstep = kwargs_optim.get("knotstep", None)
+    if knotstep is None:
+        raise ValueError(
+            "knotstep must be provided in kwargs_optim for spline microlensing"
+        )
+    mltype = kwargs_optim.get("mltype", "none")
+    hyperparameters_ml = kwargs_optim.get("hyperparameters_ml", None)
+    if mltype not in ["none", "poly", "spline"]:
+        raise ValueError("mltype must be one of 'none', 'poly', or 'spline'")
+    if mltype in ["poly", "spline"] and hyperparameters_ml is None:
+        raise ValueError(
+            "For 'poly' or 'spline' microlensing, hyperparameters_ml must be provided in kwargs_optim"
+        )
+
+    polyml = False
+    for l in lcs:
+        if l.ml == None:
+            # Add a flat microlensing to the light curve if it doesn't have one
+            splml.addtolc(l, n=2)
+
+        elif l.ml.mltype == "poly":
+            polyml = True
+            # Preserve the constant term of the constant term in the magnitude shift.
+            constant_ml = constant_ml_value(l)
+            l.shiftmag(constant_ml)
+
+            # polynomial microlensing cannot be tweaked so will be replaced by a spline microlensing
+            l.rmml()
+
+    if polyml:
+        warnings.warn(
+            "Polynomial microlensing detected in the light curves. It will be replaced by a spline microlensing for the external uncertainty estimation."
+        )
+
+        # Do a round of optimisation without microlensing to get a better estimate of the spline and the residuals
+        spline = spl_opt.opt_fine(
+            lcs,
+            nit=kwargs_optim.get("nit", 5),
+            knotstep=knotstep,
+            verbose=False,
+            bokeps=knotstep / 3.0,
+            stabext=100,
+        )
+
+        for l in lcs:
+            splml.addtolc(l, n=2)
+
+        os.makedirs(output_path + f"/sims_external_{mock_id}", exist_ok=True)
+        util.writepickle(
+            [lcs, spline],
+            output_path + f"/{model_directory}/adapted_fit_polyml_{mock_id}.pkl",
+        )
+
+    # Run the optimisation to characterise the noise in the residuals of the light curves
+    tweak_ml_list = characterise_noise(
+        lcs,
+        spline,
+        fit_vector,
+        knotstep=knotstep,
+        mltype=mltype,
+        optim_directory=optim_directory,
+        tolerance=kwargs_optim.get("tolerance", 0.75),
+        config=kwargs_optim.get("config", DEFAULT_CONFIG_OPT),
+        hyperparameters_ml=hyperparameters_ml,
+    )
+
+    # Clean the target directory if it exists
+    if os.path.exists(output_path + f"/sims_external_{mock_id}"):
+        shutil.rmtree(output_path + f"/sims_external_{mock_id}")
+
+    # Compute the residuals and generate the mocks
+    sim_draw.saveresiduals(lcs, spline)
+    sim_draw.multidraw(
+        lcs,
+        spline=spline,
+        n=n_copies,
+        npkl=n_pkl_files,
+        simset=f"external_{mock_id}",
+        destpath=output_path,
+        tweakml=tweak_ml_list,
+        truetsr=tsrand,
+    )
+
+    kwargs_fit_spline = {
+        "nit": kwargs_optim.get("nit", 5),
+        "knotstep_rough": kwargs_optim.get("knotstep", None),
+        "knotstep_fine": kwargs_optim.get("knotstep", None),
+        "microlensing": kwargs_optim.get("mltype", "none"),
+        "hyperparameters_ml": kwargs_optim.get("hyperparameters_ml", None),
+        "verbose": kwargs_optim.get("verbose", False),
+    }
+
+    if os.path.exists(output_path + f"/sims_external_{mock_id}_opt_spl"):
+        shutil.rmtree(output_path + f"/sims_external_{mock_id}_opt_spl")
+
+    success_dict = sim_run.multirun(
+        f"external_{mock_id}",
+        lcs,
+        fit_spline,
+        kwargs_fit_spline,
+        optset="spl",
+        tsrand=tsrand,
+        keepopt=True,
+        destpath=output_path,
+    )
+
+    return success_dict
 
 
 # ===========================
 # Utility functions for aspects related to the fitting or uncertainty estimation of light curves using PyCS3 routines
 # ===========================
-DEFAULT_DICT = {"max_core": 8, "n_curve_stat": 16, "max_iter": 15}
-
-
 def characterise_noise(
     lcs: list[lc_func.LightCurve],
     spline: spl.Spline,
@@ -266,7 +391,7 @@ def characterise_noise(
     mltype: str,
     optim_directory: str,
     tolerance: float = 0.75,
-    config: dict = DEFAULT_DICT,
+    config: dict = DEFAULT_CONFIG_OPT,
     hyperparameters_ml: Optional[dict] = None,
 ):
     """
@@ -298,13 +423,17 @@ def characterise_noise(
     list[function]
         List of functions to tweak the microlensing of the light curves based on the optimisation results.
     """
+    os.makedirs(optim_directory, exist_ok=True)
+
     # Computes the residuals as an attribute of the light curves
     sim_draw.saveresiduals(lcs, spline)
 
     # Define the function attach_ml necessary to the optimiser
     def attach_ml(lcs, mltype):
         if mltype == "none":  # I do nothing if there is no microlensing to attach.
-            return
+            # Add a polynomial of degree 0 (i.e., no microlensing) to each light curve for magnitude shifts
+            for lcml in lcs:
+                polyml.addtolc(lcml, nparams=1, autoseasonsgap=60_000.0)
 
         # spline microlensing
         elif mltype == "spline":
@@ -345,7 +474,7 @@ def characterise_noise(
         recompute_spline=True,
         max_core=config["max_core"],
         n_curve_stat=config["n_curve_stat"],
-        shotnoise=False,
+        shotnoise=None,
         tweakml_type="PS_from_residuals",
         tweakml_name="PS",
         display=False,
