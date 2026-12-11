@@ -20,6 +20,7 @@ import pycs3.sim.plot as sim_plot
 # Import PyCS3
 import pycs3.sim.run as sim_run
 import seaborn as sns
+import yaml
 
 # Import sn_refsdal
 
@@ -48,7 +49,7 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        "plot_mock_results", workdir="../", wildcards={}
+        "plot_mock_results", workdir="../", wildcards={"version": "fiducial"}
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING
@@ -81,14 +82,20 @@ logging.basicConfig(
 logging.info("Starting script: %s", __file__)
 
 # %%
-filters = config["filters"]
+version = params.version  # type: ignore
+path_config_version = config["config_version"]
+
+with open(path_config_version, "r") as f:
+    config_version = yaml.safe_load(f)
+
+filters = config_version[version]["filters"]
 results_dir = config["results_dir"]
 
 simresults_internal = {}
 
 for i, filter_name in enumerate(filters):
     simresults_internal[filter_name] = sim_run.collect(
-        directory=results_dir + f"/sims_internal_{filter_name}_opt_spl",
+        directory=results_dir + f"/{version}/sims_internal_{filter_name}_opt_spl",
         name=f"{filter_name} internal",
         plotcolour=f"C{i}",
     )
@@ -102,8 +109,8 @@ sim_plot.hists(
     showqs=False,
     dataout=True,
     usemedian=True,
-    outdir=results_dir + "/plots",
-    filename=results_dir + "/plots/mock_internal_results_histogram.pdf",
+    outdir=results_dir + f"/plots/{version}/",
+    filename=results_dir + f"/plots/{version}/mock_internal_results_histogram.pdf",
 )
 
 # %%
@@ -112,7 +119,7 @@ simresults_external = {}
 
 for i, filter_name in enumerate(filters):
     simresults_external[filter_name] = sim_run.collect(
-        directory=results_dir + f"/sims_external_{filter_name}_opt_spl",
+        directory=results_dir + f"/{version}/sims_external_{filter_name}_opt_spl",
         name=f"{filter_name} external",
         plotcolour=f"C{i}",
     )
@@ -126,8 +133,8 @@ sim_plot.hists(
     showqs=False,
     dataout=True,
     usemedian=True,
-    outdir=results_dir + "/plots",
-    filename=results_dir + "/plots/mock_external_results_histogram.pdf",
+    outdir=results_dir + f"/plots/{version}",
+    filename=results_dir + f"/plots/{version}/mock_external_results_histogram.pdf",
 )
 
 # %%
@@ -142,8 +149,8 @@ sim_plot.measvstrue(
     binclipr=50.0,
     plotpoints=True,
     dataout=True,
-    outdir=results_dir + "/plots",
-    filename=results_dir + "/plots/mock_external_results_measvstrue.pdf",
+    outdir=results_dir + f"/plots/{version}",
+    filename=results_dir + f"/plots/{version}/mock_external_results_measvstrue.pdf",
 )
 
 # %%
@@ -151,7 +158,7 @@ sim_plot.measvstrue(
 for i, filter_name in enumerate(filters):
     # Load the light curve and spline used for the simulation
     lcs, spline = util.readpickle(
-        results_dir + f"/model/adapted_fit_polyml_{filter_name}.pkl"
+        results_dir + f"/{version}/model/adapted_fit_polyml_{filter_name}.pkl"
     )
 
     stats = stat.anaoptdrawn(
@@ -161,9 +168,9 @@ for i, filter_name in enumerate(filters):
         optset="spl",
         showplot=False,
         nplots=1,
-        directory=results_dir,
+        directory=results_dir + f"/{version}/",
         r=1.0,
-        plotpath=results_dir + "/plots/",
+        plotpath=results_dir + f"/plots/{version}",
         id=filter_name,
     )
 

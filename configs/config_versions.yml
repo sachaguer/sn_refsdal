@@ -1,0 +1,39 @@
+fiducial: &fiducial
+  filters:
+    - "F160W"
+    - "F125W"
+  objects:
+    - "S1"
+    - "S2"
+    - "S3"
+    - "S4"
+    - "SX"
+  optimisation_hyperparameters: &fiducial_optimisation_hyperparameters
+    optim_num_iterations: 5
+    fit_model_knotstep_rough: 300
+    fit_model_knotstep_fine: 300
+    fit_model_microlensing: "none"
+    estimate_uncertainties_n_copies: 10
+    estimate_uncertainties_n_pkl_files: 50
+    characterise_noise_tolerance: 0.5
+
+knotstep_250:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 250
+    fit_model_knotstep_fine: 250
+
+knotstep_200:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 200
+    fit_model_knotstep_fine: 200
+
+knotstep_150:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 150
+    fit_model_knotstep_fine: 150

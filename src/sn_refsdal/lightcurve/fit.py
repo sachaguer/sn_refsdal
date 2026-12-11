@@ -76,7 +76,7 @@ def fit_spline(
             raise ValueError(
                 "For 'poly' microlensing, hyperparameters_ml must be provided"
             )
-        if "nparams" or "autoseasongap" not in hyperparameters_ml:
+        if not {"nparams", "autoseasongap"} <= hyperparameters_ml.keys():
             raise ValueError(
                 "For 'poly' microlensing, 'nparams' and 'autoseasongap' must be provided in hyperparameters_ml"
             )
@@ -96,7 +96,7 @@ def fit_spline(
             )
 
         for lc in lcs:
-            polyml.addtolc(lc, nparams=nparams_ml, autoseasongap=autoseasongap_ml)
+            polyml.addtolc(lc, nparams=nparams_ml, autoseasonsgap=autoseasongap_ml)
 
     if microlensing == "spline":
         if hyperparameters_ml is None:

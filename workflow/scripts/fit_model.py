@@ -49,7 +49,7 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        "fit_model", workdir="../", wildcards={"filter": "F125W"}
+        "fit_model", workdir="../", wildcards={"version": "fiducial", "filter": "F125W"}
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING
@@ -105,7 +105,6 @@ timeshift = config["SX_initial_timeshift"]
 lc_sx = lcs[objects.index("SX")]
 lc_sx.shifttime(timeshift)
 
-# %%
 # Fit the lightcurve
 spline = fit_spline(
     lcs,
@@ -117,11 +116,13 @@ spline = fit_spline(
     verbose=True,
 )
 
+
 # %%
 # Save the fitted spline to a file
 output_path = snakemake.output.fit_result
+version = snakemake.wildcards.version  # type: ignore
 
-os.makedirs(config["results_dir"] + "/model", exist_ok=True)
+os.makedirs(config["results_dir"] + f"/{version}/model", exist_ok=True)
 util.writepickle([lcs, spline], output_path)
 
 # %%

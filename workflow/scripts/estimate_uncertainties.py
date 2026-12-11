@@ -48,7 +48,9 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        "estimate_uncertainties", workdir="../", wildcards={"filter": "F125W"}
+        "estimate_uncertainties",
+        workdir="../",
+        wildcards={"version": "fiducial", "filter": "F125W"},
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING
@@ -84,7 +86,8 @@ logging.info("Starting script: %s", __file__)
 # %%
 logging.info("Run for filter: %s", snakemake.wildcards.filter)  # type: ignore
 path_input = snakemake.input[0]
-output_path = config["results_dir"]
+version = snakemake.wildcards.version  # type: ignore
+output_path = config["results_dir"] + f"/{version}/"
 
 lcs, spline = util.readpickle(path_input)
 

@@ -16,3 +16,6 @@ logs/
 
 # codecarbon output file
 emissions.csv
+
+# Ignore pdf files saved
+*.pdf

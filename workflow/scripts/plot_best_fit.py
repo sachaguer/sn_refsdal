@@ -44,7 +44,7 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        "plot_best_fit", workdir="../"
+        "plot_best_fit", workdir="../", wildcards={"version": "fiducial"}
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING
@@ -90,8 +90,9 @@ for i, filter in enumerate(filters):
     logging.info(f"Loaded data for filter {filter}")
 
 # %%
+version = snakemake.wildcards.version  # type: ignore
 # Generate the output directory if it doesn't exist
-os.makedirs(config["results_dir"] + "/plots", exist_ok=True)
+os.makedirs(config["results_dir"] + f"/plots/{version}", exist_ok=True)
 
 # %%
 output_path_lightcurve = snakemake.output.best_fit
@@ -120,6 +121,3 @@ plot_residuals(
     close=True,
     savefig=output_path_residuals,
 )
-# %%
-
-# %%

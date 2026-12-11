@@ -1,3 +1,12 @@
+# Config file for the SN Refsdal light curve fitting workflow
+
+# Config for experiments versions
+config_version: "configs/config_versions.yml"
+
+versions:
+  - fiducial
+  - knotstep_250
+
 # Config for the plots
 plot_style: "matplotlib_config/paper.mplstyle"
 sns_color_palette: "Dark2"
@@ -22,18 +31,3 @@ objects:
 filters:
   - "F160W"
   - "F125W"
-
-# Hyperparameters for the optimisation
-optim_num_iterations: 5
-fit_model_knotstep_rough: 300
-fit_model_knotstep_fine: 300
-fit_model_microlensing: "none"
-fit_model_hyperparameters_ml:
-  #knotstep_ml: 30.0         # If the microlensing is a spline, this is the knotstep for the spline
-  #nparams: 2                # If the microlensing is a polynomial, this is the number of parameters for the polynomial
-  #autoseasongap: 60000.0    # If the microlensing is a polynomial, this is the minimum gap between seasons for the polynomial to be fit
-
-# Hyperparameters for the uncertainty quantification
-estimate_uncertainties_n_copies: 10
-estimate_uncertainties_n_pkl_files: 50
-estimate_uncertainties_tolerance: 0.5

@@ -1,20 +1,60 @@
 import os
+import yaml
 
 configfile: "configs/config_smk.yml"
+
+
+config_version_path = config["config_version"]
+# Load the configuration of each version from the config_version file
+with open(config_version_path, "r") as f:
+    config_version = yaml.safe_load(f)
+
+# The versions used to run the workflow are specified in the config file
+versions = config["versions"]
 
 # Prepare the configuration variables
 RESULTS_DIR = config["results_dir"]
 DATA_DIR = config["data_dir"]
 
-FILTERS = config["filters"]
+def wildcard_helper_fit_params(key, default=None):
+    return lambda wildcards: config_version[wildcards.version]["optimisation_hyperparameters"].get(key, default)
+
+def fit_results_helper(wildcards):
+    return [f"{RESULTS_DIR}/{wildcards.version}/model/fit_results_{f}.pkl"
+            for f in config_version[wildcards.version]["filters"]]
+
+def workdone_helper(kind):
+    return lambda wildcards: [
+        f"{RESULTS_DIR}/{wildcards.version}/sims_{kind}_{f}/workdone_{kind}_{f}.txt"
+        for f in config_version[wildcards.version]["filters"]]
+
+def input_combine_results_helper(kind):
+    return [
+        f"{RESULTS_DIR}/{v}/sims_{kind}_{f}/workdone_{kind}_{f}.txt"
+        for v in versions
+        for f in config_version[v]["filters"]
+    ]
+
+def input_combine_results_delay_errorbars(wildcards):
+    return [
+        f"{RESULTS_DIR}/plots/{v}/sims_external_{f}_opt_spl_errorbars.pkl"
+        for v in versions
+        for f in config_version[v]["filters"]
+    ] + [
+        f"{RESULTS_DIR}/plots/{v}/sims_internal_{f}_opt_spl_delays.pkl"
+        for v in versions
+        for f in config_version[v]["filters"]
+    ]
 
 rule all:
     input:
-        #expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS),
-        f"{RESULTS_DIR}/plots/best_fit_lightcurve.pdf",
-        f"{RESULTS_DIR}/plots/best_fit_residuals.pdf",
-        expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
-        expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS)
+        expand(f"{RESULTS_DIR}/plots/{{version}}/best_fit_lightcurve.pdf", version=versions),
+        expand(f"{RESULTS_DIR}/plots/{{version}}/best_fit_residuals.pdf", version=versions),
+        expand(f"{RESULTS_DIR}/plots/{{version}}/mock_internal_results_histogram.pdf", version=versions),
+        expand(f"{RESULTS_DIR}/plots/{{version}}/mock_external_results_histogram.pdf", version=versions),
+        expand(f"{RESULTS_DIR}/plots/{{version}}/mock_external_results_measvstrue.pdf", version=versions),
+        expand(f"{RESULTS_DIR}/plots/{{version}}/time_delay_whisker_plot.pdf", version=versions),
+        f"{RESULTS_DIR}/plots/time_delay_whisker_plot.pdf",
 
 rule download_light_curve:
     output:
@@ -28,45 +68,47 @@ rule fit_model:
     input:
         DATA_DIR + "/lightcurves/photometry_table.parquet"
     output:
-        fit_result=RESULTS_DIR + "/model/fit_results_{filter}.pkl",
-        timedelays=RESULTS_DIR + "/model/timedelays_{filter}.txt",
-        magnifications=RESULTS_DIR + "/model/magnifications_{filter}.txt",
+        fit_result=RESULTS_DIR + "/{version}/model/fit_results_{filter}.pkl",
+        timedelays=RESULTS_DIR + "/{version}/model/timedelays_{filter}.txt",
+        magnifications=RESULTS_DIR + "/{version}/model/magnifications_{filter}.txt",
     log:
-        "logs/fit_model_{filter}.log"
+        "logs/fit_model_{version}_{filter}.log"
     params:
-        nit=config.get("optim_num_iterations", 5),
-        knotstep_rough=config.get("fit_model_knotstep_rough", 300),
-        knotstep_fine=config.get("fit_model_knotstep_fine", 300),
-        microlensing=config.get("fit_model_microlensing", "none"),
-        hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
+        nit=wildcard_helper_fit_params("optim_num_iterations", 5),
+        knotstep_rough=wildcard_helper_fit_params("fit_model_knotstep_rough", 300),
+        knotstep_fine=wildcard_helper_fit_params("fit_model_knotstep_fine", 300),
+        microlensing=wildcard_helper_fit_params("fit_model_microlensing", "none"),
+        hyperparameters_ml=wildcard_helper_fit_params("fit_model_hyperparameters_ml", None),
     script:
         "scripts/fit_model.py"
 
 rule estimate_uncertainties:
     input:
-        fit_result=RESULTS_DIR + "/model/fit_results_{filter}.pkl",
+        fit_result=RESULTS_DIR + "/{version}/model/fit_results_{filter}.pkl",
     output:
-        workdone_internal=RESULTS_DIR + "/sims_internal_{filter}/workdone_internal_{filter}.txt",
-        workdone_external=RESULTS_DIR + "/sims_external_{filter}/workdone_external_{filter}.txt",
+        workdone_internal=RESULTS_DIR + "/{version}/sims_internal_{filter}/workdone_internal_{filter}.txt",
+        workdone_external=RESULTS_DIR + "/{version}/sims_external_{filter}/workdone_external_{filter}.txt",
     log:
-        "logs/estimate_uncertainties_{filter}.log"
+        "logs/estimate_uncertainties_{version}_{filter}.log"
     params:
-        nit=config.get("optim_num_iterations", 5),
-        knotstep=config.get("fit_model_knotstep_fine", 300),
-        microlensing=config.get("fit_model_microlensing", "none"),
-        hyperparameters_ml=config.get("fit_model_hyperparameters_ml", None),
-        n_copies=config.get("estimate_uncertainties_n_copies", 10),
-        n_pkl_files=config.get("estimate_uncertainties_n_pkl_files", 10),
-        tolerance=config.get("characterise_noise_tolerance", 0.5),
+        nit=wildcard_helper_fit_params("optim_num_iterations", 5),
+        knotstep=wildcard_helper_fit_params("fit_model_knotstep_fine", 300),
+        microlensing=wildcard_helper_fit_params("fit_model_microlensing", "none"),
+        hyperparameters_ml=wildcard_helper_fit_params("fit_model_hyperparameters_ml", None),
+        n_copies=wildcard_helper_fit_params("estimate_uncertainties_n_copies", 10),
+        n_pkl_files=wildcard_helper_fit_params("estimate_uncertainties_n_pkl_files", 10),
+        tolerance=wildcard_helper_fit_params("characterise_noise_tolerance", 0.5),
     script:
         "scripts/estimate_uncertainties.py"
 
 rule combine_results:
     input:
-        workdone_internal=expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
-        workdone_external=expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS),
+        workdone_internal=input_combine_results_helper("internal"),
+        workdone_external=input_combine_results_helper("external"),
+        input_combine_results_delay_errorbars=input_combine_results_delay_errorbars,
     output:
-        RESULTS_DIR + "/plots/time_delay_whisker_plot.pdf",
+        expand(RESULTS_DIR + "/plots/{version}/time_delay_whisker_plot.pdf", version=versions),
+        RESULTS_DIR + "/plots/time_delay_whisker_plot.pdf"
     log:
         "logs/combine_results.log"
     script:
@@ -74,27 +116,36 @@ rule combine_results:
 
 rule plot_best_fit:
     input:
-        fit_results=expand(f"{RESULTS_DIR}/model/fit_results_{{filter}}.pkl", filter=FILTERS),
+        fit_results=fit_results_helper,
     output:
-        best_fit=RESULTS_DIR + "/plots/best_fit_lightcurve.pdf",
-        residuals=RESULTS_DIR + "/plots/best_fit_residuals.pdf",
+        best_fit=RESULTS_DIR + "/plots/{version}/best_fit_lightcurve.pdf",
+        residuals=RESULTS_DIR + "/plots/{version}/best_fit_residuals.pdf",
     log:
-        "logs/plot_best_fit.log"
+        "logs/plot_best_fit_{version}.log"
     script:
         "scripts/plot_best_fit.py"
 
-rule plot_mock_results:
-    input:
-        workdone_internal=expand(f"{RESULTS_DIR}/sims_internal_{{filter}}/workdone_internal_{{filter}}.txt", filter=FILTERS),
-        workdone_external=expand(f"{RESULTS_DIR}/sims_external_{{filter}}/workdone_external_{{filter}}.txt", filter=FILTERS),
-    output:
-        RESULTS_DIR + "/plots/mock_internal_results_histograms.pdf",
-        RESULTS_DIR + "/plots/mock_external_results_histograms.pdf",
-        RESULTS_DIR + "/plots/mock_external_results_measvstrue.pdf",
-    log:
-        "logs/plot_mock_results.log"
-    params:
-        time_delay_range=config.get("plot_mock_results_time_delay_range", 20.0),
-        nbins=config.get("plot_mock_results_nbins", 100)
-    script:
-        "scripts/plot_mock_results.py"
+# Iterate on the versions to create the rules for plotting the mock results for each version
+for version in versions:
+    filters = config_version[version]["filters"]
+    plot_dir = f"{RESULTS_DIR}/plots/{version}"
+
+    rule:
+        name: f"plot_mock_results_{version}"
+        input:
+            workdone_internal=[f"{RESULTS_DIR}/{version}/sims_internal_{f}/workdone_internal_{f}.txt" for f in filters],
+            workdone_external=[f"{RESULTS_DIR}/{version}/sims_external_{f}/workdone_external_{f}.txt" for f in filters],
+        output:
+            f"{plot_dir}/mock_internal_results_histogram.pdf",
+            f"{plot_dir}/mock_external_results_histogram.pdf",
+            f"{plot_dir}/mock_external_results_measvstrue.pdf",
+            delays=[f"{plot_dir}/sims_internal_{f}_opt_spl_delays.pkl" for f in filters],
+            errorbars=[f"{plot_dir}/sims_external_{f}_opt_spl_errorbars.pkl" for f in filters],
+        log:
+            f"logs/plot_mock_results_{version}.log"
+        params:
+            version=version,
+            time_delay_range=config.get("plot_mock_results_time_delay_range", 20.0),
+            nbins=config.get("plot_mock_results_nbins", 100),
+        script:
+            "scripts/plot_mock_results.py"
