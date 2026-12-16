@@ -1,0 +1,21 @@
+executor: slurm
+jobs: 10
+latency-wait: 120
+rerun-incomplete: true
+restart-times: 0
+printshellcmds: true
+
+# Container configuration
+software-deployment-method: apptainer
+apptainer-args: "--cleanenv --bind /pbs/home/s/sguerrin/Work/Projects"
+
+# Default slurm ressources for all jobs
+default-resources:
+  slurm_account: euclid
+  slurm_licenses: sps,cvmfs
+  slurm_partition: htc
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 1
+  runtime: 1440
+  mem_mb: 128000

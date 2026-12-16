@@ -3,6 +3,7 @@ import yaml
 
 configfile: "configs/config_smk.yml"
 
+container: config.get("container", None)
 
 config_version_path = config["config_version"]
 # Load the configuration of each version from the config_version file

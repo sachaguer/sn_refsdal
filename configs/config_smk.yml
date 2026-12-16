@@ -3,9 +3,13 @@
 # Config for experiments versions
 config_version: "configs/config_versions.yml"
 
+container: "/sps/euclid/Users/sguerrin/containers/sn_refsdal"
+
 versions:
   - fiducial
   - knotstep_250
+  - knotstep_200
+  - knotstep_150
 
 # Config for the plots
 plot_style: "matplotlib_config/paper.mplstyle"

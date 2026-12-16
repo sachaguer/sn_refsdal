@@ -158,6 +158,7 @@ for version in versions:
         autoobj=objects,
         filename=results_dir + f"/plots/{version}/time_delay_whisker_plot.pdf",
     )
+    logging.info("Combined results for version %s saved to %s", version, results_dir + f"/plots/{version}/time_delay_whisker_plot.pdf")
     filters_combined.append(combined)
 
 # %%
