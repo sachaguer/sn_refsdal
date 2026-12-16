@@ -162,6 +162,10 @@ RUN pip install --no-cache-dir \
     "drizzlepac @ git+https://github.com/spacetelescope/drizzlepac.git@main"
 
 
+RUN pip install --no-cache-dir \
+    # sn_refsdal specific repo
+    "sn_refsdal @ git+https://github.com/sachaguer/sn_refsdal.git@main"
+
 
 # For workflow management
 RUN pip install --no-cache-dir \
