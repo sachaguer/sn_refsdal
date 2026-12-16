@@ -1,6 +1,7 @@
 scratch/
 data/
 node_modules/
+.cache/
 
 # snakemake log files
 .snakemake/
