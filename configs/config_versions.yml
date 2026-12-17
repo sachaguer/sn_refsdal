@@ -8,6 +8,20 @@ fiducial: &fiducial
     - "S3"
     - "S4"
     - "SX"
+  light_curve_cut:
+    # Cut the light curve data before and after these dates (in MJD) [start, end]; null means no cut.
+    - [56_650, null] # S1
+    - [56_650, null] # S2
+    - [56_650, null] # S3
+    - [56_650, null] # S4
+    - [57_300, null] # S5
+  initial_time_shift:
+    # Initial time shift to apply to each light curve (in days) before the optimisation.
+    - 0
+    - 0
+    - 0
+    - 0
+    - -400
   optimisation_hyperparameters: &fiducial_optimisation_hyperparameters
     optim_num_iterations: 5
     fit_model_knotstep_rough: 300
@@ -37,3 +51,25 @@ knotstep_150:
     <<: *fiducial_optimisation_hyperparameters
     fit_model_knotstep_rough: 150
     fit_model_knotstep_fine: 150
+
+remove_tail_kn_150:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 150
+    fit_model_knotstep_fine: 150
+  light_curve_cut: &remove_tail_kn_150_light_curve_cut
+    - [56_650, 57_300] # S1
+    - [56_650, 57_300] # S2
+    - [56_650, 57_300] # S3
+    - [56_650, 57_300] # S4
+    - [57_300, 57_650] # S5
+
+remove_tail_kn_200:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 200
+    fit_model_knotstep_fine: 200
+  light_curve_cut:
+    <<: *remove_tail_kn_150_light_curve_cut

@@ -93,6 +93,14 @@ results_dir = config["results_dir"]
 
 # %%
 filters_combined = []
+
+testmode = False
+nbins = 5000
+n_objects = len(config["objects"])
+n_delays = n_objects * (n_objects - 1) // 2
+
+binslist = [np.linspace(-500, 500, nbins) for _ in range(n_delays)]
+
 # Iterate on the version to combine the different filters estimate
 for version in versions:
     logging.info("Combining the results for version %s", version)
@@ -120,12 +128,6 @@ for version in versions:
         for i, filter_name in enumerate(filters)
     ]
 
-    testmode = False
-    nbins = 5000
-    n_objects = len(config["objects"])
-    n_delays = n_objects * (n_objects - 1) // 2
-
-    binslist = [np.linspace(-500, 500, nbins) for _ in range(n_delays)]
     for g, group in enumerate(group_list):
         logging.info("Computing the results for filter %s", filters[g])
         group.binslist = binslist
@@ -158,7 +160,11 @@ for version in versions:
         autoobj=objects,
         filename=results_dir + f"/plots/{version}/time_delay_whisker_plot.pdf",
     )
-    logging.info("Combined results for version %s saved to %s", version, results_dir + f"/plots/{version}/time_delay_whisker_plot.pdf")
+    logging.info(
+        "Combined results for version %s saved to %s",
+        version,
+        results_dir + f"/plots/{version}/time_delay_whisker_plot.pdf",
+    )
     filters_combined.append(combined)
 
 # %%

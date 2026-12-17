@@ -32,6 +32,7 @@ def load_lc_to_pycs(
     verbose: bool = False,
     table_columns: dict = TABLE_COLUMNS,
     start_date: Optional[float] = None,
+    end_date: Optional[float] = None,
 ):
     """
     Load light curve data into PyCS3 light curve objects.
@@ -52,29 +53,29 @@ def load_lc_to_pycs(
         Mapping of column names in the DataFrame to expected names. Default is TABLE_COLUMNS matching Kelly et al. 2023.
     start_date : float, optional
         Start date for filtering the light curve data. Default is None, in which case no filtering is applied.
-
+    end_date : float, optional
+        End date for filtering the light curve data. Default is None, in which case no filtering is applied.
     Returns
     -------
     PyCS3 light curve objects
         Loaded light curve objects.
     """
     # Load the column names
-    column_object = table_columns["object"]
-    column_filter = table_columns["filter"]
-    column_mjd = table_columns["MJD"]
-    column_flux = table_columns["flux"]
-    column_flux_error = table_columns["flux_error"]
+    column_object, column_filter, column_mjd, column_flux, column_flux_error = (
+        table_columns[key] for key in ("object", "filter", "MJD", "flux", "flux_error")
+    )
 
-    # Select the relevant columns
+    # Select the dates within [start_date, end_date]
+    date_mask = np.ones(len(table), dtype=bool)
     if start_date is not None:
-        cut_date = table[column_mjd] >= start_date
-    else:
-        cut_date = np.ones(len(table), dtype=bool)
+        date_mask &= table[column_mjd] >= start_date
+    if end_date is not None:
+        date_mask &= table[column_mjd] <= end_date
 
     selection = (
         (table[column_object] == object)  # Select the object
         & (table[column_filter] == filter)  # Select the filter
-        & (cut_date)  # Select the date range
+        & (date_mask)  # Select the date range
         & (np.isfinite(table[column_flux]))  # Select finite flux values
         & (np.isfinite(table[column_flux_error]))  # Select finite flux error values
         & (table[column_flux] > 0)  # Select positive flux values
@@ -107,7 +108,8 @@ def load_lcs_to_pycs(
     properties: Optional[dict] = None,
     verbose: bool = False,
     table_columns: dict = TABLE_COLUMNS,
-    start_date: Optional[list[float]] = None,
+    start_dates: Optional[list[float]] = None,
+    end_dates: Optional[list[float]] = None,
 ):
     """
     Load multiple light curve data into PyCS3 light curve objects.
@@ -126,8 +128,10 @@ def load_lcs_to_pycs(
         If True, print information about the loading process. Default is False.
     table_columns : dict, optional
         Mapping of column names in the DataFrame to expected names. Default is TABLE_COLUMNS matching Kelly et al. 2023.
-    start_date : list of float, optional
+    start_dates : list of float, optional
         List of start dates for filtering the light curve data for each object. Default is None, in which case no filtering is applied.
+    end_dates : list of float, optional
+        List of end dates for filtering the light curve data for each object. Default is None, in which case no filtering is applied.
 
     Returns
     -------
@@ -142,7 +146,8 @@ def load_lcs_to_pycs(
             properties=properties,
             verbose=verbose,
             table_columns=table_columns,
-            start_date=start_date[i] if start_date is not None else None,
+            start_date=start_dates[i] if start_dates is not None else None,
+            end_date=end_dates[i] if end_dates is not None else None,
         )
         for i, obj in enumerate(objects)
     ]

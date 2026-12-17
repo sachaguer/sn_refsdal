@@ -19,6 +19,7 @@ import pyarrow.parquet as pq
 # PyCS3 imports
 import pycs3.gen.util as util
 import seaborn as sns
+import yaml
 
 # sn_refsdal imports
 from sn_refsdal.lightcurve.data import load_lcs_to_pycs
@@ -85,26 +86,35 @@ logging.info("Starting script: %s", __file__)
 light_curve_path = snakemake.input
 table = pq.read_table(light_curve_path).to_pandas()
 
-objects = list(table["Obj"].unique())
-start_date_cross = config["start_date_cross"]
-start_date_sx = config["start_date_sx"]
+version = snakemake.wildcards.version  # type: ignore
 
-start_dates = [start_date_cross] * (len(objects) - 1) + [start_date_sx]
+path_config_version = config["config_version"]
 
+with open(path_config_version, "r") as f:
+    config_version = yaml.safe_load(f)[version]
+
+objects = config_version["objects"]
+start_dates, end_dates = zip(*config_version["light_curve_cut"])
+
+# %%
 lcs = load_lcs_to_pycs(
     objects,
     filter=snakemake.wildcards.filter,  # type: ignore
     table=table,
     verbose=True,
-    start_date=start_dates,
+    start_dates=start_dates,
+    end_dates=end_dates,
 )
 
 # %%
 # Apply an initial timeshift to the SX light curve
-timeshift = config["SX_initial_timeshift"]
-lc_sx = lcs[objects.index("SX")]
-lc_sx.shifttime(timeshift)
+timeshifts = config_version["initial_time_shift"]
 
+# Apply the initial time shifts to the light curves
+for i, lc in enumerate(lcs):
+    lc.shifttime(timeshifts[i])
+
+# %%
 # Fit the lightcurve
 spline = fit_spline(
     lcs,
@@ -142,4 +152,6 @@ with open(output_magnifications_path, "w") as f:
     for i, mag in enumerate(magnifications):
         f.write(f"{objects[S1_index]}{objects[i]}: {mag}\n")
 
+# %%
+lcs[-1].jds
 # %%

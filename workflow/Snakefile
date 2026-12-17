@@ -74,6 +74,8 @@ rule fit_model:
         magnifications=RESULTS_DIR + "/{version}/model/magnifications_{filter}.txt",
     log:
         "logs/fit_model_{version}_{filter}.log"
+    resources:
+        cpus_per_task=8
     params:
         nit=wildcard_helper_fit_params("optim_num_iterations", 5),
         knotstep_rough=wildcard_helper_fit_params("fit_model_knotstep_rough", 300),
@@ -91,6 +93,9 @@ rule estimate_uncertainties:
         workdone_external=RESULTS_DIR + "/{version}/sims_external_{filter}/workdone_external_{filter}.txt",
     log:
         "logs/estimate_uncertainties_{version}_{filter}.log"
+    resources:
+        cpus_per_task=24,
+        mem_mb=64000,
     params:
         nit=wildcard_helper_fit_params("optim_num_iterations", 5),
         knotstep=wildcard_helper_fit_params("fit_model_knotstep_fine", 300),
@@ -112,6 +117,9 @@ rule combine_results:
         RESULTS_DIR + "/plots/time_delay_whisker_plot.pdf"
     log:
         "logs/combine_results.log"
+    resources:
+        cpus_per_task=12,
+        mem_mb=64000,
     script:
         "scripts/combine_results.py"
 
@@ -144,6 +152,8 @@ for version in versions:
             errorbars=[f"{plot_dir}/sims_external_{f}_opt_spl_errorbars.pkl" for f in filters],
         log:
             f"logs/plot_mock_results_{version}.log"
+        resources:
+            cpus_per_task=8
         params:
             version=version,
             time_delay_range=config.get("plot_mock_results_time_delay_range", 20.0),
