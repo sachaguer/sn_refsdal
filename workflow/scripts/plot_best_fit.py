@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt
 # PyCS3 imports
 import pycs3.gen.util as util
 import seaborn as sns
+import yaml
 
 # sn_refsdal imports
 from sn_refsdal.lightcurve.plots import plot_lightcurve, plot_residuals
@@ -78,7 +79,14 @@ logging.info("Starting script: %s", __file__)
 
 # %%
 # Extract the filters from the config
-filters = config["filters"]
+version = snakemake.wildcards.version  # type: ignore
+
+path_config_version = config["config_version"]
+
+with open(path_config_version, "r") as f:
+    config_version = yaml.safe_load(f)[version]
+
+filters = config_version["filters"]
 
 lcs = {}
 splines = {}
@@ -121,3 +129,5 @@ plot_residuals(
     close=True,
     savefig=output_path_residuals,
 )
+
+# %%

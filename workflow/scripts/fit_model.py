@@ -50,7 +50,9 @@ if ipython is not None:
     from snakemake_helpers import snakemake_interactive
 
     snakemake = snakemake_interactive(
-        "fit_model", workdir="../", wildcards={"version": "fiducial", "filter": "F125W"}
+        "fit_model",
+        workdir="../",
+        wildcards={"version": "ml_poly_degree_1", "filter": "F125W"},
     )  # Add the name of the considered rule
 else:
     from typing import TYPE_CHECKING

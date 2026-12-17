@@ -16,6 +16,7 @@ versions = config["versions"]
 # Prepare the configuration variables
 RESULTS_DIR = config["results_dir"]
 DATA_DIR = config["data_dir"]
+RUN_LABEL = config.get("run_label", "default")
 
 def wildcard_helper_fit_params(key, default=None):
     return lambda wildcards: config_version[wildcards.version]["optimisation_hyperparameters"].get(key, default)
@@ -114,7 +115,7 @@ rule combine_results:
         input_combine_results_delay_errorbars=input_combine_results_delay_errorbars,
     output:
         expand(RESULTS_DIR + "/plots/{version}/time_delay_whisker_plot.pdf", version=versions),
-        RESULTS_DIR + "/plots/time_delay_whisker_plot.pdf"
+        RESULTS_DIR + f"/plots/time_delay_whisker_plot_{RUN_LABEL}.pdf"
     log:
         "logs/combine_results.log"
     resources:

@@ -96,7 +96,16 @@ filters_combined = []
 
 testmode = False
 nbins = 5000
-n_objects = len(config["objects"])
+
+# Check if the versions have the same number of objects
+n_objects_list = [len(config_version[version]["objects"]) for version in versions]
+
+if len(set(n_objects_list)) != 1:
+    raise ValueError(
+        "The versions have different number of objects. Please ensure that all versions have the same number of objects."
+    )
+
+n_objects = n_objects_list[0]
 n_delays = n_objects * (n_objects - 1) // 2
 
 binslist = [np.linspace(-500, 500, nbins) for _ in range(n_delays)]

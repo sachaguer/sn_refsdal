@@ -52,13 +52,13 @@ knotstep_150:
     fit_model_knotstep_rough: 150
     fit_model_knotstep_fine: 150
 
-remove_tail_kn_150:
+remove_tail_kn_100:
   <<: *fiducial
   optimisation_hyperparameters:
     <<: *fiducial_optimisation_hyperparameters
-    fit_model_knotstep_rough: 150
-    fit_model_knotstep_fine: 150
-  light_curve_cut: &remove_tail_kn_150_light_curve_cut
+    fit_model_knotstep_rough: 100
+    fit_model_knotstep_fine: 100
+  light_curve_cut: &remove_tail_kn_100_light_curve_cut
     - [56_650, 57_300] # S1
     - [56_650, 57_300] # S2
     - [56_650, 57_300] # S3
@@ -71,5 +71,26 @@ remove_tail_kn_200:
     <<: *fiducial_optimisation_hyperparameters
     fit_model_knotstep_rough: 200
     fit_model_knotstep_fine: 200
-  light_curve_cut:
-    <<: *remove_tail_kn_150_light_curve_cut
+  light_curve_cut: *remove_tail_kn_100_light_curve_cut
+
+ml_poly_degree_1:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 150
+    fit_model_knotstep_fine: 150
+    fit_model_microlensing: "poly"
+    fit_model_hyperparameters_ml:
+      nparams: 2
+      autoseasongap: 60_000
+
+ml_poly_degree_2:
+  <<: *fiducial
+  optimisation_hyperparameters:
+    <<: *fiducial_optimisation_hyperparameters
+    fit_model_knotstep_rough: 150
+    fit_model_knotstep_fine: 150
+    fit_model_microlensing: "poly"
+    fit_model_hyperparameters_ml:
+      nparams: 3
+      autoseasongap: 60_000

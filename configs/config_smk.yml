@@ -5,11 +5,12 @@ config_version: "configs/config_versions.yml"
 
 container: "/sps/euclid/Users/sguerrin/containers/sn_refsdal"
 
+run_label: "with_microlensing"
+
 versions:
   - fiducial
-  - knotstep_250
-  - knotstep_200
-  - knotstep_150
+  - ml_poly_degree_1
+  - ml_poly_degree_2
 
 # Config for the plots
 plot_style: "matplotlib_config/paper.mplstyle"
