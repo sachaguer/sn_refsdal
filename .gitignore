@@ -2,6 +2,7 @@ scratch/
 data/
 node_modules/
 .cache/
+.vscode/
 
 # snakemake log files
 .snakemake/
